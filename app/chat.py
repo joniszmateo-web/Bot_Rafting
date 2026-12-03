@@ -13,7 +13,7 @@ while True:
     r = responder(mensaje, historial)
 
     print(f"Bot: {r.respuesta}")
-    print(f"     [intención: {r.intencion} | personas: {r.personas} | fecha: {r.fecha} | derivar: {r.derivar_a_humano}]\n")
+    print(f"     [intención: {r.intencion} | personas: {r.personas} | fecha: {r.fecha} | derivar: {r.derivar_a_humano} | fuentes: {r.fuentes}]\n")
 
     # Guardamos el intercambio para que el bot lo recuerde
     historial.append({"role": "user", "parts": [{"text": mensaje}]})
