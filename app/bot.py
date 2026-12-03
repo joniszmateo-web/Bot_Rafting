@@ -10,6 +10,11 @@ load_dotenv()
 client = genai.Client(http_options={"timeout": 60000})
 MODELO = "gemini-3.5-flash"  # cambiá acá para probar otro modelo
 
+# Precios en US$ por millón de tokens (completalos con la página de precios de Gemini).
+# En el plan gratuito no pagás, pero sirve para saber cuánto costaría en producción.
+PRECIO_ENTRADA = 0.0
+PRECIO_SALIDA = 0.0
+
 # 1) El prompt de sistema: quién es el bot y qué reglas sigue
 SYSTEM_PROMPT = """Sos el asistente virtual de una empresa de rafting en Hua Hum, San Martín de los Andes.
 Respondés consultas de clientes por WhatsApp con un tono cálido, claro y breve (máximo 3 oraciones).
@@ -35,13 +40,23 @@ def responder(consulta: str, historial: list | None = None, intentos: int = 3) -
         try:
             resultado = client.models.generate_content(
                 model=MODELO,
-                 contents=(historial or []) + [{"role": "user", "parts": [{"text": consulta}]}],
+                contents=(historial or []) + [{"role": "user", "parts": [{"text": consulta}]}],
                 config={
                     "system_instruction": SYSTEM_PROMPT + f"\nHoy es {date.today().isoformat()}.",
                     "response_mime_type": "application/json",
                     "response_schema": Respuesta,
+                    "thinking_config": {"thinking_level": "low"},  # menos "pensamiento" = más rápido
                 },
             )
+
+            # Tokens: cuánto texto entró y salió del modelo (así se cobra)
+            uso = resultado.usage_metadata
+            entrada = uso.prompt_token_count or 0
+            respuesta_tokens = uso.candidates_token_count or 0
+            pensamiento = uso.thoughts_token_count or 0
+            costo = (entrada * PRECIO_ENTRADA + (respuesta_tokens + pensamiento) * PRECIO_SALIDA) / 1_000_000
+            print(f"     [tokens -> entrada: {entrada} | respuesta: {respuesta_tokens} | pensamiento: {pensamiento} | costo: US$ {costo:.5f}]")
+
             return resultado.parsed
         except errors.ServerError as e:
             espera = 2 ** intento  # 2, 4, 8 segundos
